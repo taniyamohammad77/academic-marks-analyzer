@@ -11,6 +11,6 @@ Reviewed: 2026-10-24
 
 ## Findings and scope
 
-The app is a browser-only React application. It has no backend, authentication, or remote data requests. Exam records are stored in browser LocalStorage. React renders user-provided strings as text, and no direct HTML injection APIs were found in the app source.
+The app is a browser-only React application with no backend or authentication. Exam records and timetable entries are stored in browser LocalStorage. Photo OCR runs in the browser with Tesseract.js; its English model is fetched from the package distribution on first use, but the selected photo is not uploaded. Optional system notifications require user permission. React renders user-provided strings as text, and no direct HTML injection APIs were found in the app source.
 
 These checks cover dependencies and a source review. They do not constitute a penetration test or a review of hosting configuration, HTTP security headers, or browser behavior with adversarial LocalStorage contents.

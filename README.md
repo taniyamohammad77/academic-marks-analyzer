@@ -2,6 +2,8 @@
 
 A small browser-only marks tracker. Create an exam such as Unit 1, enter one shared maximum mark, and record each subject's obtained marks. Subjects saved in earlier exams appear automatically in the next assessment. Increase the subject count to add new subjects.
 
+The planner can read a timetable or marks photo in the browser, let you review the recognized text, prefill a marks assessment, and remind you about upcoming dates.
+
 ## Run locally
 
 Run npm install, then npm run dev. Create a production build with npm run build and serve it with npm run preview.
@@ -20,7 +22,9 @@ CGPA rules vary by institution. This is an estimate, not an official conversion.
 
 ## Data and privacy
 
-Exam records are stored in this browser's LocalStorage. The app has no account, backend, or cloud sync. Existing Academic Ledger v1 records are copied into the new format when the first new assessment is saved; the original v1 data is left intact.
+Exam records and timetable reminders are stored in this browser's LocalStorage. Photos are processed in the browser and are not uploaded; the English OCR model is downloaded from the Tesseract.js distribution the first time scanning is used. The app has no account, backend, or cloud sync. Existing Academic Ledger v1 records are copied into the new format when the first new assessment is saved; the original v1 data is left intact.
+
+Daily reminders appear while the app is open. Optional system alerts require browser permission and a secure site (HTTPS); they cannot be guaranteed while the app is closed. Past timetable entries stop appearing in the upcoming list.
 
 ## Status
 

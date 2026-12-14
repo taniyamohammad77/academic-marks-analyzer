@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Planner from './Planner.jsx';
 
 const STORAGE_KEY = 'academic-ledger-exams-v2';
 const LEGACY_KEY = 'academic-ledger-v1';
@@ -151,6 +152,18 @@ export default function App() {
     persist(exams.filter(item => item.id !== exam.id), 'Assessment deleted.');
   }
 
+  function importScannedMarks(rows, maximum) {
+    const nextSubjects = rows.map(row => ({ id: makeId(), name: row.name, obtained: String(row.obtained), maximum: '' }));
+    setExamName('Scanned assessment');
+    setExamDate('');
+    setMaximumMarks(String(maximum));
+    setSubjectCount(String(nextSubjects.length));
+    setSubjects(nextSubjects);
+    setError('');
+    setShowForm(true);
+    window.setTimeout(() => document.querySelector('.form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  }
+
   return <div className="app-shell">
     <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">A</span>Academic Ledger</a><span className="local-note">Saved in this browser</span></header>
     <main id="top" className="page-content">
@@ -163,6 +176,8 @@ export default function App() {
         <article className="summary-card"><span>ASSESSMENTS</span><strong>{exams.length}</strong><small>{exams.reduce((sum, exam) => sum + exam.subjects.length, 0)} subject results recorded</small></article>
       </section>
       <p className="cgpa-note">CGPA rules vary by institution. This is a simple 10-point estimate, not an official CGPA.</p>
+
+      <Planner onImportMarks={importScannedMarks} />
 
       {showForm && <section className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">NEW ASSESSMENT</p><h2>Enter the exam and its subjects</h2></div></div><form onSubmit={saveExam}>
         <div className="form-top"><label className="field"><span>Exam / unit name</span><input autoFocus value={examName} onChange={event => setExamName(event.target.value)} placeholder="e.g. Unit 1" /></label><label className="field"><span>Exam date (optional)</span><input type="date" value={examDate} onChange={event => setExamDate(event.target.value)} /></label><label className="field count-field"><span>Total subjects</span><input type="number" min="1" max="100" value={subjectCount} onChange={event => changeCount(event.target.value)} /></label><label className="field shared-maximum"><span>One maximum for every subject</span><input type="number" min="0.01" step="any" value={maximumMarks} onChange={event => setMaximumMarks(event.target.value)} placeholder="e.g. 50" /></label></div>
