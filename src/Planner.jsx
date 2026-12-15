@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createWorker } from 'tesseract.js';
+import { parseEvents, parseMarks } from './plannerParsing.js';
 
 const SCHEDULE_KEY = 'academic-ledger-timetable-v1';
 
@@ -15,69 +16,6 @@ function readSchedule() {
 function todayString() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
-function parseDate(line) {
-  const iso = line.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
-  if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
-  const local = line.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})\b/);
-  if (local) return `${local[3]}-${String(local[2]).padStart(2, '0')}-${String(local[1]).padStart(2, '0')}`;
-  const shortDate = line.match(/\b(\d{1,2})[-/.](\d{1,2})\b/);
-  if (shortDate) {
-    const now = new Date();
-    let year = now.getFullYear();
-    const date = `${year}-${String(shortDate[2]).padStart(2, '0')}-${String(shortDate[1]).padStart(2, '0')}`;
-    if (date < todayString()) year += 1;
-    return `${year}-${String(shortDate[2]).padStart(2, '0')}-${String(shortDate[1]).padStart(2, '0')}`;
-  }
-  const named = line.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2})(?:,?\s+(20\d{2}))?\b/i);
-  if (named) {
-    const month = new Date(`${named[1]} 1, 2000`).getMonth() + 1;
-    let year = Number(named[3]) || new Date().getFullYear();
-    let date = `${year}-${String(month).padStart(2, '0')}-${String(Number(named[2])).padStart(2, '0')}`;
-    if (!named[3] && date < todayString()) { year += 1; date = `${year}-${String(month).padStart(2, '0')}-${String(Number(named[2])).padStart(2, '0')}`; }
-    return date;
-  }
-  const weekday = line.match(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i);
-  if (weekday) {
-    const weekdayIndex = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(`${weekday[1][0].toUpperCase()}${weekday[1].slice(1).toLowerCase()}`);
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() + ((weekdayIndex - date.getDay() + 7) % 7));
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  }
-  return '';
-}
-
-function parseEvents(text) {
-  return text.split(/\r?\n/).map(line => {
-    const date = parseDate(line);
-    if (!date) return null;
-    const time = line.match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/)?.[0] || '';
-    const title = line.replace(/\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.]20\d{2})?)\b/, '').replace(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:,?\s+20\d{2})?\b/i, '').replace(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i, '').replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/, '').replace(/\s+/g, ' ').replace(/[|,–—-]+/g, ' ').trim();
-    return title ? { id: crypto.randomUUID(), title, date, time, remindDaily: true } : null;
-  }).filter(Boolean);
-}
-
-function parseMarks(text) {
-  const rows = [];
-  const sharedMaximum = Number(text.match(/\b(?:max(?:imum)?(?:\s+marks?)?|out\s+of)\D{0,8}(\d+(?:\.\d+)?)/i)?.[1]) || 0;
-  for (const line of text.split(/\r?\n/)) {
-    if (/^\s*(?:max(?:imum)?(?:\s+marks?)?|out\s+of)\b/i.test(line)) continue;
-    const match = line.match(/^\s*(.+?)\s+(\d+(?:\.\d+)?)\s*(?:\/|\s)\s*(\d+(?:\.\d+)?)\s*$/);
-    const single = !match && sharedMaximum ? line.match(/^\s*([A-Za-z][\w &'-]*?)\s+(\d+(?:\.\d+)?)\s*$/) : null;
-    if (!match && !single) continue;
-    const name = (match?.[1] || single?.[1]).replace(/[|:]+$/, '').trim();
-    const obtained = Number(match?.[2] || single?.[2]);
-    const maximum = Number(match?.[3] || sharedMaximum);
-    if (name && maximum > 0 && obtained >= 0 && obtained <= maximum) rows.push({ name, obtained, maximum });
-  }
-  if (!rows.length) return null;
-  const frequencies = new Map();
-  rows.forEach(row => frequencies.set(row.maximum, (frequencies.get(row.maximum) || 0) + 1));
-  const maximum = [...frequencies.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  const matching = rows.filter(row => row.maximum === maximum).map(({ name, obtained }) => ({ name, obtained }));
-  return matching.length ? { rows: matching, maximum } : null;
 }
 
 function daysUntil(date) {
@@ -105,6 +43,8 @@ export default function Planner({ onImportMarks }) {
   const [remindDaily, setRemindDaily] = useState(true);
   const [notice, setNotice] = useState('');
   const [clock, setClock] = useState(Date.now());
+  const inAppSeen = useRef(new Set());
+  const notificationSeen = useRef(new Set());
   const today = todayString();
 
   const upcoming = useMemo(() => events.filter(event => event.date >= today).sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)), [events, today, clock]);
@@ -126,19 +66,38 @@ export default function Planner({ onImportMarks }) {
       const currentDay = todayString();
       const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const due = events.filter(event => event.remindDaily && event.date >= currentDay && (!event.time || currentTime >= event.time));
-      const inAppReady = due.filter(event => localStorage.getItem(`academic-ledger-in-app-${event.id}`) !== currentDay);
+      let storageUnavailable = false;
+      const hasSeen = (event, prefix, seen) => {
+        const key = `${prefix}${event.id}`;
+        if (seen.current.has(`${key}:${currentDay}`)) return true;
+        try {
+          if (localStorage.getItem(key) === currentDay) {
+            seen.current.add(`${key}:${currentDay}`);
+            return true;
+          }
+        } catch { storageUnavailable = true; }
+        return false;
+      };
+      const markSeen = (event, prefix, seen) => {
+        const key = `${prefix}${event.id}`;
+        seen.current.add(`${key}:${currentDay}`);
+        try { localStorage.setItem(key, currentDay); }
+        catch { storageUnavailable = true; }
+      };
+      const inAppReady = due.filter(event => !hasSeen(event, 'academic-ledger-in-app-', inAppSeen));
       if (inAppReady.length) {
-        inAppReady.forEach(event => localStorage.setItem(`academic-ledger-in-app-${event.id}`, currentDay));
+        inAppReady.forEach(event => markSeen(event, 'academic-ledger-in-app-', inAppSeen));
         setNotice(inAppReady.length === 1 ? `Reminder: ${inAppReady[0].title} is ${daysUntil(inAppReady[0].date) === 0 ? 'today' : `in ${daysUntil(inAppReady[0].date)} days`}.` : `${inAppReady.length} timetable reminders are due.`);
       }
-      const notificationReady = due.filter(event => localStorage.getItem(`academic-ledger-notified-${event.id}`) !== currentDay);
+      const notificationReady = due.filter(event => !hasSeen(event, 'academic-ledger-notified-', notificationSeen));
       if (notificationReady.length && 'serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
         try {
           const registration = await navigator.serviceWorker.ready;
           await registration.showNotification('Academic Ledger reminder', { body: notificationReady.map(event => `${event.title} · ${formatDate(event.date)}`).join('\n'), tag: `ledger-${currentDay}` });
-          notificationReady.forEach(event => localStorage.setItem(`academic-ledger-notified-${event.id}`, currentDay));
+          notificationReady.forEach(event => markSeen(event, 'academic-ledger-notified-', notificationSeen));
         } catch { setNotice('Could not show a system alert. Check this site’s notification permission.'); }
       }
+      if (storageUnavailable) setNotice('Browser storage is unavailable. Reminders will be remembered only while this app stays open.');
     };
     checkReminders();
     const interval = window.setInterval(checkReminders, 30000);
@@ -184,6 +143,7 @@ export default function Planner({ onImportMarks }) {
 
   function importScannedResults() {
     const parsed = parseMarks(scanText);
+    if (parsed?.error === 'mixed-maxima') { setScanError('The scanned rows use different maximum marks. Import one shared maximum at a time, or enter the assessment manually.'); return; }
     if (!parsed) { setScanError('Could not find rows like “Math 42 / 50”. You can still copy the marks into an assessment manually.'); return; }
     onImportMarks(parsed.rows, parsed.maximum);
     setNotice('Scanned marks copied into a new assessment. Review them before saving.');
