@@ -28,4 +28,4 @@ Daily reminders appear while the app is open. Optional system alerts require bro
 
 ## Status
 
-The production build succeeds. See docs/TESTING_PLAN.md for the hands-on checks still needed.
+Run `npm run build` to verify the production build and `npm run test:e2e` for automated browser checks. Before release, also review keyboard access, screen-reader labels, and the layout on desktop, tablet, and phone screens.
