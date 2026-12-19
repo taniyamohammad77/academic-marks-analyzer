@@ -165,7 +165,7 @@ export default function App() {
   }
 
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">A</span>Academic Ledger</a><span className="local-note">Saved in this browser</span></header>
+    <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">A</span>Academic Ledger</a></header>
     <main id="top" className="page-content">
       {storageError && <p className="storage-error" role="alert">{storageError}</p>}
       <section className="intro"><div><p className="eyebrow">YOUR MARKS, IN ONE PLACE</p><h1>Track every unit.<br /><em>See your progress.</em></h1><p className="intro-copy">Add an exam, enter each subject’s marks, and compare your results across units.</p></div><button className="primary-button" onClick={() => showForm ? (setShowForm(false), setError('')) : beginAssessment()}>{showForm ? 'Close' : '+ Add assessment'}</button></section>
@@ -192,7 +192,6 @@ export default function App() {
 
       {subjectHistory.length > 0 && <section className="panel comparison-panel"><div className="panel-heading"><div><p className="eyebrow">COMPARE ACROSS UNITS</p><h2>Subject performance</h2><p className="panel-subtitle">Each subject’s results across all exams, compared by percentage.</p></div></div><div className="comparison-list">{subjectHistory.map(({ name, exams: entries }) => { const valid = entries.filter(({ subject }) => subjectPercent(subject) != null); const max = valid.reduce((sum, item) => sum + Number(item.subject.maximum), 0); const obtained = valid.reduce((sum, item) => sum + Number(item.subject.obtained), 0); const latestPair = valid.slice(-2); const change = latestPair.length === 2 ? subjectPercent(latestPair[1].subject) - subjectPercent(latestPair[0].subject) : null; return <article className="comparison-card" key={name}><div className="comparison-subject"><h3>{name}</h3><span>{displayPercent(max ? obtained / max * 100 : null)} overall{change != null && ` · latest ${change > 0 ? '+' : ''}${change.toFixed(1)} percentage points`}</span></div><div className="comparison-exams">{entries.map(({ exam, subject }) => { const pct = subjectPercent(subject); return <div className="comparison-item" key={`${exam.id}-${subject.id}`}><span>{exam.name}</span><b>{subject.obtained === '' ? 'Marks missing' : `${subject.obtained} / ${subject.maximum}`}</b><strong>{displayPercent(pct)}</strong><small>CGPA {pct == null ? '—' : (pct / 10).toFixed(2)}</small></div>; })}</div></article>; })}</div></section>}
     </main>
-    <footer className="footer">Your records are stored locally in this browser. Back them up separately if needed.</footer>
     {toast && <div role="status" className="toast">{toast}<button onClick={() => setToast('')} aria-label="Dismiss message">×</button></div>}
   </div>;
 }

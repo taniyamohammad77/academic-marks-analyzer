@@ -33,7 +33,6 @@ function formatDate(date) {
 export default function Planner({ onImportMarks }) {
   const [events, setEvents] = useState(readSchedule);
   const [scanText, setScanText] = useState('');
-  const [scanType, setScanType] = useState('timetable');
   const [scanBusy, setScanBusy] = useState(false);
   const [scanError, setScanError] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
@@ -48,7 +47,7 @@ export default function Planner({ onImportMarks }) {
   const today = todayString();
 
   const upcoming = useMemo(() => events.filter(event => event.date >= today).sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)), [events, today, clock]);
-  const timetablePreview = useMemo(() => scanType === 'timetable' ? parseEvents(scanText) : [], [scanText, scanType]);
+  const timetablePreview = useMemo(() => parseEvents(scanText), [scanText]);
 
   useEffect(() => {
     try { localStorage.setItem(SCHEDULE_KEY, JSON.stringify(events)); }
@@ -198,18 +197,16 @@ export default function Planner({ onImportMarks }) {
     <div className="planner-grid">
       <div className="scan-card">
         <div className="planner-card-heading"><div><span className="planner-icon" aria-hidden="true">▧</span><div><h3>Scan a timetable or marks</h3><p>Take a photo or choose an image.</p></div></div></div>
-        <label className="scan-upload"><input type="file" accept="image/*" capture="environment" onChange={event => scanPhoto(event.target.files?.[0])} /><span>Take photo or choose image</span></label>
+        <label className="scan-upload"><input type="file" accept="image/*" onChange={event => { scanPhoto(event.target.files?.[0]); event.target.value = ''; }} /><span>Choose image from gallery or take photo</span></label>
         {photoUrl && <img className="scan-preview" src={photoUrl} alt="Photo selected for text scanning" />}
         {scanBusy && <p className="scan-status" role="status">Reading photo… The first scan may take a little longer while the text model loads.</p>}
         {scanError && <p className="form-error" role="alert">{scanError}</p>}
         {scanText && <>
-          <label className="field scan-type"><span>What did you scan?</span><select value={scanType} onChange={event => setScanType(event.target.value)}><option value="timetable">Timetable</option><option value="marks">Marks sheet</option></select></label>
-          {scanType === 'timetable' && <div className="scan-timetable-preview" aria-live="polite">
+          <div className="scan-timetable-preview" aria-live="polite">
             <h4>Recognized subjects and dates</h4>
-            {timetablePreview.length ? <div className="scan-preview-list">{timetablePreview.map(item => <div className="scan-preview-row" key={item.id}><strong>{item.title}</strong><span>{formatDate(item.date)}{item.time ? ` · ${item.time}` : ''}</span></div>)}</div> : <p>No dated subject rows recognized yet. Edit the text into one row per item, including a date or weekday, for example: <b>Physics · 16/12/2026 · 09:00</b>.</p>}
-          </div>}
-          <label className="field"><span>Recognized text — edit mistakes before using</span><textarea rows="6" value={scanText} onChange={event => setScanText(event.target.value)} /></label>
-          <div className="scan-actions"><button className="primary-button" onClick={scanType === 'marks' ? importScannedResults : addScannedEvents}>{scanType === 'marks' ? 'Use marks in assessment' : 'Add dated timetable items'}</button><button className="secondary-button" onClick={shareScan}>Share text</button></div>
+            {timetablePreview.length ? <div className="scan-preview-list">{timetablePreview.map(item => <div className="scan-preview-row" key={item.id}><strong>{item.title}</strong><span>{formatDate(item.date)}{item.time ? ` · ${item.time}` : ''}</span></div>)}</div> : <p>Could not recognize dated subjects. Try a clear, straight, well-lit photo.</p>}
+          </div>
+          <div className="scan-actions"><button className="primary-button" onClick={addScannedEvents} disabled={!timetablePreview.length}>Add recognized dates</button></div>
         </>}
       </div>
       <div className="schedule-card">
@@ -228,6 +225,5 @@ export default function Planner({ onImportMarks }) {
         </form>
       </div>
     </div>
-    <p className="reminder-limit">Reminders update each day and stop appearing after the event date. Browser alerts are sent while the app is open; open it again to see any current reminders.</p>
   </section>;
 }
