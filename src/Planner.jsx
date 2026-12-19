@@ -30,6 +30,21 @@ function formatDate(date) {
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
+function formatTime(time) {
+  if (!/^\d{2}:\d{2}$/.test(time || '')) return '';
+  const [hour, minute] = time.split(':').map(Number);
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${suffix}`;
+}
+
+function eventHasStarted(event, now) {
+  const today = todayString();
+  if (event.date !== today) return false;
+  if (!event.time) return true;
+  const [hour, minute] = event.time.split(':').map(Number);
+  return now.getHours() * 60 + now.getMinutes() >= hour * 60 + minute;
+}
+
 export default function Planner({ onImportMarks }) {
   const [events, setEvents] = useState(readSchedule);
   const [scanText, setScanText] = useState('');
@@ -63,8 +78,7 @@ export default function Planner({ onImportMarks }) {
     const checkReminders = async () => {
       const now = new Date();
       const currentDay = todayString();
-      const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const due = events.filter(event => event.remindDaily && event.date >= currentDay && (!event.time || currentTime >= event.time));
+      const due = events.filter(event => event.remindDaily && event.date === currentDay && eventHasStarted(event, now));
       let storageUnavailable = false;
       const hasSeen = (event, prefix, seen) => {
         const key = `${prefix}${event.id}`;
@@ -86,13 +100,13 @@ export default function Planner({ onImportMarks }) {
       const inAppReady = due.filter(event => !hasSeen(event, 'academic-ledger-in-app-', inAppSeen));
       if (inAppReady.length) {
         inAppReady.forEach(event => markSeen(event, 'academic-ledger-in-app-', inAppSeen));
-        setNotice(inAppReady.length === 1 ? `Reminder: ${inAppReady[0].title} is ${daysUntil(inAppReady[0].date) === 0 ? 'today' : `in ${daysUntil(inAppReady[0].date)} days`}.` : `${inAppReady.length} timetable reminders are due.`);
+        setNotice(inAppReady.length === 1 ? `Reminder: ${inAppReady[0].title} is due today.` : `${inAppReady.length} timetable reminders are due today.`);
       }
       const notificationReady = due.filter(event => !hasSeen(event, 'academic-ledger-notified-', notificationSeen));
       if (notificationReady.length && 'serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
         try {
           const registration = await navigator.serviceWorker.ready;
-          await registration.showNotification('Academic Ledger reminder', { body: notificationReady.map(event => `${event.title} · ${formatDate(event.date)}`).join('\n'), tag: `ledger-${currentDay}` });
+          await registration.showNotification('Academic Ledger reminder', { body: notificationReady.map(event => `${event.title} · ${formatDate(event.date)}${event.time ? ` · ${formatTime(event.time)}` : ''}`).join('\n'), tag: `ledger-${currentDay}` });
           notificationReady.forEach(event => markSeen(event, 'academic-ledger-notified-', notificationSeen));
         } catch { setNotice('Could not show a system alert. Check this site’s notification permission.'); }
       }
@@ -101,7 +115,7 @@ export default function Planner({ onImportMarks }) {
     checkReminders();
     const interval = window.setInterval(checkReminders, 30000);
     return () => window.clearInterval(interval);
-  }, [events]);
+  }, [events, clock]);
 
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
 
@@ -214,7 +228,7 @@ export default function Planner({ onImportMarks }) {
         {notice && <p className="planner-notice" role="status">{notice}</p>}
         {upcoming.length ? <div className="schedule-list">{upcoming.map(event => {
           const remaining = daysUntil(event.date);
-          return <article className={`schedule-item ${remaining === 0 ? 'is-today' : ''}`} key={event.id}><div className="schedule-date"><strong>{new Date(`${event.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</strong><span>{remaining === 0 ? 'Today' : remaining === 1 ? 'Tomorrow' : `In ${remaining} days`}</span></div><div className="schedule-info"><h4>{event.title}</h4><p>{formatDate(event.date)}{event.time ? ` · ${event.time}` : ''}</p></div><button className="schedule-delete" aria-label={`Remove ${event.title}`} onClick={() => setEvents(current => current.filter(item => item.id !== event.id))}>×</button></article>;
+          return <article className={`schedule-item ${remaining === 0 ? 'is-today' : ''}`} key={event.id}><div className="schedule-date"><strong>{new Date(`${event.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</strong><span>{remaining === 0 ? 'Today' : remaining === 1 ? 'Tomorrow' : `In ${remaining} days`}</span></div><div className="schedule-info"><h4>{event.title}</h4><p>{formatDate(event.date)}{event.time ? ` · ${formatTime(event.time)}` : ''}</p></div><button className="schedule-delete" aria-label={`Remove ${event.title}`} onClick={() => setEvents(current => current.filter(item => item.id !== event.id))}>×</button></article>;
         })}</div> : <div className="schedule-empty">No upcoming dates yet. Add one below or scan a timetable photo.</div>}
         <form className="schedule-form" onSubmit={saveEvent}>
           <h4>Add a reminder</h4>

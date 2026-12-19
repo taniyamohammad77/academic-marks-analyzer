@@ -295,8 +295,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .schedule-date strong { color: #1d4ed8; font-size: 13px; }
 .schedule-date span { color: #56677e; font-size: 9px; }
 .schedule-info { min-width: 0; flex: 1; }
-.schedule-info h4 { overflow: hidden; margin: 0 0 4px; color: #253c5b; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.schedule-info p { margin: 0; color: #56677e; font-size: 10px; }
+.schedule-info h4 { overflow-wrap: anywhere; margin: 0 0 4px; color: #253c5b; font-size: 12px; line-height: 1.4; }
+.schedule-info p { margin: 0; color: #56677e; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .schedule-delete { width: 29px; height: 29px; flex: none; border: 0; border-radius: 7px; background: transparent; color: #78879a; cursor: pointer; font-size: 19px; }
 .schedule-delete:hover { background: #fff1f2; color: #b4233a; }
 .schedule-empty { padding: 16px 11px; border: 1px dashed #dce5f0; border-radius: 9px; color: #56677e; font-size: 11px; line-height: 1.5; }
@@ -311,3 +311,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .reminder-limit { margin: 12px 2px 0; color: #56677e; font-size: 10px; line-height: 1.5; }
 @media (max-width: 800px) { .planner-grid { grid-template-columns: 1fr; } }
 @media (max-width: 420px) { .planner-card-heading { flex-wrap: wrap; } .schedule-fields { grid-template-columns: 1fr 1fr; } .scan-card, .schedule-card { padding: 14px; } }
+@media (max-width: 420px) {
+  .planner-grid, .scan-card, .schedule-card, .schedule-list, .schedule-item { min-width: 0; max-width: 100%; }
+  .schedule-item { gap: 8px; padding: 9px; }
+  .schedule-date { width: 52px; }
+  .schedule-info { overflow-wrap: anywhere; }
+}
